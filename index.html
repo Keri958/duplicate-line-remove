@@ -71,6 +71,7 @@ select{min-height:44px}
 .status{font-size:13px;color:var(--good);min-height:22px;margin-top:8px}
 .status.error{color:var(--bad)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.suggestions{display:grid;gap:9px}.suggestion{border:1px solid var(--line);background:#0d1625;border-radius:11px;padding:12px}.suggestion p{margin:0 0 8px;overflow-wrap:anywhere}.suggestion .replacement{color:var(--good);font-weight:700}.suggestion button{min-height:38px}.suggestion-meta{font-size:12px;color:var(--muted);margin-top:6px}body.light .suggestion{background:#f4f8fc}.suggestion-empty{color:var(--muted);font-size:13px}
 .outputbox{background:#0a111e;border:1px solid var(--line);border-radius:12px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:80px;max-height:260px;overflow:auto;font:13px/1.6 ui-monospace,monospace}
 .footer{color:var(--muted);font-size:12px;text-align:center;padding:20px 0 8px}
 kbd{border:1px solid #52647d;border-radius:5px;padding:1px 5px;font-size:11px}
@@ -89,6 +90,16 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
 @media(max-width:820px){.layout{grid-template-columns:1fr}.sidebar{position:static}.toolnav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.wrap{padding:14px}.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%}.top-actions .btn{flex:1;padding:9px 8px;font-size:12px}.brand{font-size:16px}.hero{padding-top:10px}.hero p{font-size:16px}.panel{padding:14px}.controls{grid-template-columns:1fr}.two{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.stat strong{font-size:22px}.toolnav{grid-template-columns:repeat(2,minmax(0,1fr))}.toolnav button{font-size:13px;padding:9px}.actions .btn{flex:1}.row .btn{min-height:42px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+#printDocument{display:none}
+@media print{
+  @page{size:auto;margin:18mm 16mm}
+  body{background:#fff!important;color:#111!important;font:11pt/1.5 Arial,sans-serif!important}
+  body>*:not(#printDocument){display:none!important}
+  #printDocument{display:block!important;color:#111!important;background:#fff!important;white-space:pre-wrap;overflow-wrap:anywhere;font:11pt/1.55 Arial,sans-serif}
+  #printDocument h1{font-size:20pt;line-height:1.2;letter-spacing:0;margin:0 0 5mm;color:#111}
+  #printDocument .print-meta{font-size:9pt;color:#555;margin-bottom:8mm;border-bottom:1px solid #bbb;padding-bottom:4mm}
+  #printDocument .print-body{white-space:pre-wrap;overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body>
@@ -100,6 +111,7 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
     <button class="btn subtle" id="fontBtn" type="button" aria-pressed="false">A+ Text</button>
     <button class="btn subtle" id="motionBtn" type="button" aria-pressed="false">Reduce motion</button>
     <button class="btn" id="themeBtn" type="button" aria-pressed="false">☼ Theme: Dark</button>
+    <button class="btn primary" id="pdfBtn" type="button">⇩ Export PDF</button>
   </div>
 </header>
 <section class="hero">
@@ -118,6 +130,7 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
     <button type="button" data-tool="extract"><span class="ico" aria-hidden="true">@</span> Extract emails &amp; URLs</button>
     <button type="button" data-tool="replace"><span class="ico" aria-hidden="true">⌕</span> Find &amp; replace</button>
     <button type="button" data-tool="csv"><span class="ico" aria-hidden="true">▦</span> CSV cleaner</button>
+    <button type="button" data-tool="writing"><span class="ico" aria-hidden="true">✎</span> Writing assistant</button>
   </nav>
   <div class="privacy"><strong>Privacy-first processing</strong><br>Core text operations run in this page. Your input is not uploaded by this tool. Avoid pasting sensitive information on shared devices.</div>
 </aside>
@@ -125,7 +138,7 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
 <section class="panel" aria-labelledby="workspace-heading">
   <div class="panel-head"><div><h2 id="workspace-heading">Text workspace</h2><div class="sub">Paste text, import a file, or type directly below.</div></div><button class="btn subtle" id="clearBtn" type="button">Clear</button></div>
   <label for="editor">Your input</label>
-  <textarea id="editor" spellcheck="false" autocomplete="off" placeholder="Paste your lines, email list, URLs, CSV data or any text here..." aria-describedby="editorHelp"></textarea>
+  <textarea id="editor" spellcheck="true" lang="en-ZA" autocomplete="off" placeholder="Paste your lines, email list, URLs, CSV data or any text here..." aria-describedby="editorHelp"></textarea>
   <div class="row" style="margin-top:10px">
     <label class="btn" for="fileInput">↑ Import TXT / CSV</label><input id="fileInput" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" class="hidden">
     <span class="sub" id="fileName" aria-live="polite">No file selected</span>
@@ -207,17 +220,49 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
   <label for="csvResult">Cleaned CSV result</label><textarea id="csvResult" class="result" readonly placeholder="Cleaned CSV will appear here..."></textarea><div class="status" id="csvStatus" role="status" aria-live="polite"></div>
   <div class="note">Supports comma-separated fields, quoted values, commas and line breaks inside quotes, and escaped double quotes. Malformed quoting is reported instead of silently exporting damaged data.</div>
 </section>
+
+<section class="panel toolview" id="view-writing" aria-labelledby="writing-heading" hidden>
+  <div class="panel-head"><div><h2 id="writing-heading">Writing assistant</h2><div class="sub">Check spelling, review sentence suggestions, listen to your writing and make wording sound more natural.</div></div></div>
+  <div class="note">Start by typing or pasting into the main workspace above. Your browser may underline spelling mistakes while you type.</div>
+  <div class="controls">
+    <label class="control"><input type="checkbox" id="writingConsent"> I agree to send my text to LanguageTool for an online spelling and grammar check.</label>
+    <label class="control"><input type="checkbox" id="humanizeContractions" checked> Use natural contractions where suitable</label>
+  </div>
+  <div class="note"><strong>Privacy:</strong> Online checking sends the text you submit to LanguageTool's public checking service. Do not submit passwords, private messages, customer records or other sensitive information. Other TEXTFLOW tools continue to process text in your browser.</div>
+  <div class="actions">
+    <button class="btn primary" id="writingCheckBtn" type="button">Check spelling &amp; grammar</button>
+    <button class="btn" id="writingReadBtn" type="button">▶ Read text aloud</button>
+    <button class="btn subtle" id="writingStopBtn" type="button">Stop reading</button>
+  </div>
+  <div class="status" id="writingStatus" role="status" aria-live="polite"></div>
+  <h3 style="font-size:15px;margin:18px 0 8px">Suggestions</h3>
+  <div id="writingSuggestions" class="suggestions" aria-live="polite"><p class="sub">Run a spelling and grammar check to see suggested corrections here.</p></div>
+  <div class="actions">
+    <button class="btn" id="writingApplyBtn" type="button" disabled>Apply all suggested corrections</button>
+  </div>
+  <h3 style="font-size:15px;margin:22px 0 8px">Make it sound more natural</h3>
+  <p class="sub">A lightweight, on-device wording helper. It can simplify common formal phrases, but it is not an AI writer and cannot guarantee that meaning or tone is perfect. Review every change.</p>
+  <div class="actions">
+    <button class="btn primary" id="humanizeBtn" type="button">Make wording more natural</button>
+    <button class="btn" id="humanizeUseBtn" type="button" disabled>Use improved version</button>
+    <button class="btn" id="humanizeCopyBtn" type="button" disabled>Copy improved version</button>
+  </div>
+  <label for="humanizeResult">Suggested natural version</label>
+  <textarea id="humanizeResult" class="result" spellcheck="true" lang="en-ZA" readonly placeholder="Your suggested rewrite will appear here..."></textarea>
+  <div class="note">Tip: spellchecking in the text boxes uses your device/browser dictionary. For the online grammar check, choose the consent box first.</div>
+</section>
 </main>
 </div>
-<footer class="footer">TEXTFLOW · Free browser-based utilities · Text is processed locally in your browser.</footer>
+<footer class="footer">TEXTFLOW · Free browser-based utilities · Text is processed locally unless you choose the optional online writing check.</footer>
 </div>
+<section id="printDocument" aria-hidden="true"></section>
 
 <script>
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
 const editor = $('editor');
-const state = {results:{clean:'',sort:'',format:'',extract:'',replace:'',csv:''}, removed:'', history:[], future:[], activeTool:'clean', historyTimer:null};
+const state = {results:{clean:'',sort:'',format:'',extract:'',replace:'',csv:''}, removed:'', history:[], future:[], activeTool:'clean', historyTimer:null, writingMatches:[], writingSource:'', humanized:''};
 const MAX_HISTORY = 80;
 const splitLines = text => text.split(/\r\n|\r|\n/);
 const countLines = text => text.length ? splitLines(text).length : 0;
@@ -449,6 +494,141 @@ function cleanCSV(){
   }catch(error){state.results.csv='';$('csvResult').value='';safeStatus('csvStatus',error.message,true);}
 }
 
+
+function renderWritingSuggestions(matches){
+  const container=$('writingSuggestions');
+  container.replaceChildren();
+  state.writingMatches=matches;
+  state.writingSource=currentInput();
+  if(!matches.length){
+    const p=document.createElement('p');p.className='suggestion-empty';p.textContent='No spelling or grammar suggestions were returned. Your text may already be clear.';
+    container.appendChild(p);$('writingApplyBtn').disabled=true;return;
+  }
+  matches.forEach((match,index)=>{
+    const card=document.createElement('article');card.className='suggestion';
+    const issue=document.createElement('p');issue.textContent=match.message||'Suggested improvement';
+    const context=document.createElement('p');context.textContent='Your text: '+(match.context?.text||'');
+    const replacement=document.createElement('p');replacement.className='replacement';
+    const options=(match.replacements||[]).slice(0,4).map(item=>item.value).filter(Boolean);
+    replacement.textContent=options.length?'Suggested: '+options.join(' / '):'No automatic replacement supplied';
+    const meta=document.createElement('div');meta.className='suggestion-meta';meta.textContent=match.rule?.category?.name||'Writing suggestion';
+    card.append(issue,context,replacement,meta);
+    if(options.length){
+      const apply=document.createElement('button');apply.type='button';apply.className='btn';apply.textContent='Use: '+options[0];
+      apply.addEventListener('click',()=>{
+        if(editor.value!==state.writingSource){safeStatus('writingStatus','Your text has changed since the check. Run the check again before applying suggestions.',true);$('writingApplyBtn').disabled=true;return;}
+        const text=editor.value,offset=Number(match.offset),length=Number(match.length);
+        if(offset>=0&&length>=0&&offset+length<=text.length){setInput(text.slice(0,offset)+options[0]+text.slice(offset+length));renderWritingSuggestions([]);safeStatus('writingStatus','Suggestion applied. Run the check again to refresh the remaining suggestions.');}
+      });
+      card.appendChild(apply);
+    }
+    container.appendChild(card);
+  });
+  $('writingApplyBtn').disabled=!matches.some(m=>(m.replacements||[]).length);
+}
+async function checkWriting(){
+  const text=currentInput();
+  if(!text.trim()){safeStatus('writingStatus','Add some writing in the main workspace first.',true);editor.focus();return;}
+  if(!$('writingConsent').checked){safeStatus('writingStatus','Please tick the consent box before sending text to the online checker.',true);return;}
+  if(text.length>20000){safeStatus('writingStatus','For this free public checker, please check text in sections of 20,000 characters or fewer.',true);return;}
+  const button=$('writingCheckBtn');button.disabled=true;button.textContent='Checking…';
+  safeStatus('writingStatus','Sending your text to LanguageTool for checking…');
+  try{
+    const body=new URLSearchParams({text,language:'en-GB',enabledOnly:'false'});
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),20000);
+    let response;
+    try{response=await fetch('https://api.languagetool.org/v2/check',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:body.toString(),signal:controller.signal});}
+    finally{clearTimeout(timeout);} 
+    if(!response.ok)throw new Error('The writing service is unavailable right now (HTTP '+response.status+').');
+    const data=await response.json();
+    renderWritingSuggestions(data.matches||[]);
+    safeStatus('writingStatus',`Check complete. Found ${(data.matches||[]).length} possible issue(s). Review suggestions before applying them.`);
+  }catch(error){
+    safeStatus('writingStatus',error.name==='AbortError'?'The writing check timed out. Please try again.':(error.message||'Could not reach the writing service. Check your connection and try again.'),true);
+  }finally{button.disabled=false;button.textContent='Check spelling & grammar';}
+}
+function applyAllWritingCorrections(){
+  if(editor.value!==state.writingSource){safeStatus('writingStatus','Your text has changed since the check. Run the check again before applying suggestions.',true);$('writingApplyBtn').disabled=true;return;}
+  const applicable=state.writingMatches.filter(m=>(m.replacements||[]).length&&Number.isFinite(Number(m.offset))&&Number.isFinite(Number(m.length)))
+    .sort((a,b)=>Number(b.offset)-Number(a.offset));
+  if(!applicable.length)return;
+  let text=editor.value,lastStart=Infinity,applied=0;
+  applicable.forEach(match=>{
+    const start=Number(match.offset),end=start+Number(match.length),replacement=match.replacements[0].value;
+    if(end<=lastStart&&start>=0&&end<=text.length){text=text.slice(0,start)+replacement+text.slice(end);lastStart=start;applied++;}
+  });
+  if(applied){setInput(text);safeStatus('writingStatus',`Applied ${applied} suggested correction(s). Please read through the result.`);renderWritingSuggestions([]);}
+}
+function readWritingAloud(){
+  const text=currentInput().trim();
+  if(!text){safeStatus('writingStatus','There is no text to read aloud.',true);return;}
+  if(!('speechSynthesis' in window)){safeStatus('writingStatus','Text-to-speech is not supported by this browser or device.',true);return;}
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang='en-ZA';utterance.rate=0.95;
+  utterance.onerror=()=>safeStatus('writingStatus','Your device could not read this text aloud.',true);
+  window.speechSynthesis.speak(utterance);
+  safeStatus('writingStatus','Reading your text aloud. Use Stop reading to finish.');
+}
+function makeNatural(){
+  let text=currentInput();
+  if(!text.trim()){safeStatus('writingStatus','Add some writing in the main workspace first.',true);return;}
+  const phrases=[
+    [/\bin order to\b/gi,'to'],[/\bdue to the fact that\b/gi,'because'],[/\bat this point in time\b/gi,'now'],
+    [/\bhas the ability to\b/gi,'can'],[/\bmake a decision\b/gi,'decide'],[/\bfor the purpose of\b/gi,'for'],
+    [/\bin the event that\b/gi,'if'],[/\bwith regard to\b/gi,'about'],[/\butilize\b/gi,'use'],
+    [/\bcommence\b/gi,'start'],[/\bapproximately\b/gi,'about'],[/\bprior to\b/gi,'before'],
+    [/\bsubsequent to\b/gi,'after'],[/\bI am writing to inform you that\b/gi,'I wanted to let you know that'],
+    [/\bplease be advised that\b/gi,'please note that'],[/\bat your earliest convenience\b/gi,'when you can']
+  ];
+  phrases.forEach(([pattern,replacement])=>{text=text.replace(pattern,replacement);});
+  text=text.replace(/[ \t]{2,}/g,' ').replace(/^[ \t]+|[ \t]+$/gm,'');
+  if($('humanizeContractions').checked){
+    const contractions=[
+      [/\bdo not\b/gi,"don't"],[/\bcannot\b/gi,"can't"],[/\bwill not\b/gi,"won't"],
+      [/\bit is\b/gi,"it's"],[/\bthat is\b/gi,"that's"],[/\bI am\b/g,"I'm"],
+      [/\byou are\b/gi,"you're"],[/\bwe are\b/gi,"we're"],[/\bthey are\b/gi,"they're"],
+      [/\bdoes not\b/gi,"doesn't"],[/\bdid not\b/gi,"didn't"],[/\bI have\b/g,"I've"]
+    ];
+    contractions.forEach(([pattern,replacement])=>{text=text.replace(pattern,replacement);});
+  }
+  state.humanized=text;$('humanizeResult').value=text;
+  $('humanizeUseBtn').disabled=false;$('humanizeCopyBtn').disabled=false;
+  safeStatus('writingStatus','A more conversational draft is ready. Review it to make sure it still says exactly what you mean.');
+}
+
+function getPDFContent(){
+  const resultMap={clean:'clean',sort:'sort',format:'format',extract:'extract',replace:'replace',csv:'csv'};
+  const tool=state.activeTool;
+  if(tool==='writing'&&state.humanized.trim())return {title:'TEXTFLOW — Improved writing',text:state.humanized};
+  if(resultMap[tool]&&state.results[resultMap[tool]].trim()){
+    const titles={clean:'Cleaned text',sort:'Sorted text',format:'Formatted text',extract:'Extracted items',replace:'Find and replace result',csv:'Cleaned CSV'};
+    return {title:'TEXTFLOW — '+titles[tool],text:state.results[resultMap[tool]]};
+  }
+  return {title:'TEXTFLOW — Text document',text:currentInput()};
+}
+function exportPDF(){
+  const data=getPDFContent();
+  if(!data.text.trim()){
+    const statusId=state.activeTool==='writing'?'writingStatus':(state.activeTool==='csv'?'csvStatus':state.activeTool==='clean'?'cleanStatus':state.activeTool+'Status');
+    safeStatus(statusId,'There is no text to export yet. Add text or run a tool first.',true);
+    editor.focus();return;
+  }
+  const printRoot=$('printDocument');
+  printRoot.replaceChildren();
+  const title=document.createElement('h1');title.textContent=data.title;
+  const meta=document.createElement('div');meta.className='print-meta';
+  meta.textContent='Created with TEXTFLOW · '+new Date().toLocaleString();
+  const body=document.createElement('div');body.className='print-body';body.textContent=data.text;
+  printRoot.append(title,meta,body);
+  const oldTitle=document.title;document.title='TEXTFLOW-'+data.title.replace(/^TEXTFLOW\s*[—-]\s*/,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase();
+  const restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore);};
+  window.addEventListener('afterprint',restore);
+  window.print();
+  setTimeout(restore,1500);
+}
+
 function showTool(name){
   state.activeTool=name;
   document.querySelectorAll('#toolnav button').forEach(button=>{
@@ -477,7 +657,8 @@ function applyPreferences(){
 }
 function init(){
   applyPreferences();
-  editor.addEventListener('input',()=>{updateStats();scheduleHistory();});
+  $('pdfBtn').addEventListener('click',exportPDF);
+  editor.addEventListener('input',()=>{updateStats();scheduleHistory();if(state.writingMatches.length&&editor.value!==state.writingSource){$('writingApplyBtn').disabled=true;safeStatus('writingStatus','Text changed. Run the writing check again to refresh suggestions.');}});
   $('cleanBtn').addEventListener('click',deduplicate);
   $('copyBtn').addEventListener('click',()=>copyText(state.results.clean,'cleanStatus'));
   $('downloadBtn').addEventListener('click',()=>state.results.clean?downloadFile('textflow-cleaned.txt',state.results.clean):safeStatus('cleanStatus','Run the cleaner first.',true));
@@ -502,6 +683,13 @@ function init(){
   $('csvBtn').addEventListener('click',cleanCSV);
   $('csvDownload').addEventListener('click',()=>state.results.csv?downloadFile('textflow-cleaned.csv',state.results.csv,'text/csv;charset=utf-8'):safeStatus('csvStatus','Clean a CSV file first.',true));
   $('csvUse').addEventListener('click',()=>useText(state.results.csv));
+  $('writingCheckBtn').addEventListener('click',checkWriting);
+  $('writingApplyBtn').addEventListener('click',applyAllWritingCorrections);
+  $('writingReadBtn').addEventListener('click',readWritingAloud);
+  $('writingStopBtn').addEventListener('click',()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel();safeStatus('writingStatus','Reading stopped.');});
+  $('humanizeBtn').addEventListener('click',makeNatural);
+  $('humanizeUseBtn').addEventListener('click',()=>{if(state.humanized)setInput(state.humanized);});
+  $('humanizeCopyBtn').addEventListener('click',()=>copyText(state.humanized,'writingStatus'));
   $('fileInput').addEventListener('change',async event=>{
     const file=event.target.files&&event.target.files[0];if(!file)return;
     try{
